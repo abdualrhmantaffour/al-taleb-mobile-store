@@ -467,7 +467,20 @@ export default function App() {
 
   const [currentOfferIndex, setCurrentOfferIndex] = useState(0);
   const [revealedOffers, setRevealedOffers] = useState({});
-  const [favorites, setFavorites] = useState(['p-1', 'p-2']);
+  const [favorites, setFavorites] = useState(() => {
+    try {
+      const saved = localStorage.getItem(`${STORE_CONFIG.storageCollectionPrefix}_favorites`);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(`${STORE_CONFIG.storageCollectionPrefix}_favorites`, JSON.stringify(favorites));
+    } catch {}
+  }, [favorites]);
   const [isFavoritesOpen, setIsFavoritesOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
