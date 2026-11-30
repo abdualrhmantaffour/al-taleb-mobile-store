@@ -402,6 +402,12 @@ const DEFAULT_SETTINGS = {
   addressLine1: STORE_CONFIG.storeAddress,
   workingHours: STORE_CONFIG.workHours,
   showroomImage: STORE_CONFIG.showroomImage,
+  customLogoUrl: STORE_CONFIG.customLogoUrl,
+  primaryColor: STORE_CONFIG.colors.primary,
+  secondaryColor: STORE_CONFIG.colors.secondary,
+  darkBgColor: STORE_CONFIG.colors.darkBg,
+  fontFamily: 'IBM Plex Sans Arabic',
+  devPassword: 'dev2026',
 };
 
 const DEFAULT_CATEGORIES = [
@@ -460,7 +466,16 @@ const DEFAULT_SERVICES = [
 export default function App() {
   const [user, setUser] = useState(null);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
-  const [categories] = useState(DEFAULT_CATEGORIES);
+
+  const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
+  // حالات لوحة تحكم المبرمج (#altaleb-dev)
+  const [isDevLoginOpen, setIsDevLoginOpen] = useState(window.location.hash === '#altaleb-dev');
+  const [isDevAuthenticated, setIsDevAuthenticated] = useState(false);
+  const [isDevDashboardOpen, setIsDevDashboardOpen] = useState(false);
+  const [devPasswordInput, setDevPasswordInput] = useState('');
+  const [devLoginError, setDevLoginError] = useState('');
+  const [newCatName, setNewCatName] = useState('');
+
   const [products, setProducts] = useState(DEFAULT_PRODUCTS);
   const [services, setServices] = useState(DEFAULT_SERVICES);
   const [isDataLoaded, setIsDataLoaded] = useState(false);
@@ -785,12 +800,16 @@ export default function App() {
     setFavorites((prev) => prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]);
   };
 
-  useEffect(() => {
+useEffect(() => {
     const handleHash = () => {
-      if (window.location.hash === '#admin-12345-dashboard-67890') {
+      if (window.location.hash === '#altaleb-dashboard') {
         setIsAdminDashboardOpen(false);
         setIsAdminAuthenticated(false);
         setIsAdminLoginOpen(true);
+      } else if (window.location.hash === '#altaleb-dev') {
+        setIsDevDashboardOpen(false);
+        setIsDevAuthenticated(false);
+        setIsDevLoginOpen(true);
       }
     };
     handleHash();
@@ -841,6 +860,13 @@ export default function App() {
         setDoc(servicesRef, { list: DEFAULT_SERVICES }).catch(() => {});
       }
     }, () => {});
+    
+    const catsRef = doc(db, 'artifacts', appId, 'public', 'data', configColName, 'store_categories');
+    const unsubCats = onSnapshot(catsRef, (snap) => {
+      if (snap.exists() && Array.isArray(snap.data().list)) {
+        setCategories(snap.data().list);
+      }
+    }, () => {});
 
     const productsCol = collection(db, 'artifacts', appId, 'public', 'data', productsColName);
     const unsubProducts = onSnapshot(productsCol, (snapshot) => {
@@ -862,6 +888,7 @@ export default function App() {
       unsubSettings();
       unsubServices();
       unsubProducts();
+      unsubCats();
     };
   }, [user, configColName, productsColName]);
 
@@ -1039,6 +1066,65 @@ export default function App() {
     }
     showToast('تم حفظ قائمة خدمات الصيانة');
   };
+  const handleDevLogin = (e) => {
+    e.preventDefault();
+    if (devPasswordInput === (settings.devPassword || 'dev2026')) {
+      setIsDevAuthenticated(true);
+      setIsDevLoginOpen(false);
+      setIsDevDashboardOpen(true);
+      setDevPasswordInput('');
+      setDevLoginError('');
+      showToast('تم الدخول إلى لوحة تحكم المبرمج');
+    } else {
+      setDevLoginError('كلمة مرور المبرمج غير صحيحة');
+    }
+  };
+
+  const handleLogoUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setSettings((prev) => ({ ...prev, customLogoUrl: ev.target.result }));
+      showToast('تم تحميل الشعار — اضغط حفظ لتثبيته');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAddCategory = async () => {
+    const name = newCatName.trim();
+    if (!name) return;
+    const id = name.toLowerCase().replace(/\s+/g, '-') + '-' + Date.now().toString().slice(-3);
+    const updated = [...categories, { id, name, sheetLabel: name.toUpperCase() }];
+    setCategories(updated);
+    setNewCatName('');
+    if (user && db) {
+      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', configColName, 'store_categories'), { list: updated }).catch(() => {});
+    }
+    showToast(`تمت إضافة قسم "${name}"`);
+  };
+
+  const handleDeleteCategory = async (catId) => {
+    if (catId === 'all') return;
+    const updated = categories.filter((c) => c.id !== catId);
+    setCategories(updated);
+    if (user && db) {
+      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', configColName, 'store_categories'), { list: updated }).catch(() => {});
+    }
+    showToast('تم حذف القسم');
+  };
+
+  const handleExportBackup = () => {
+    const backup = { settings, categories, products, services, exportedAt: new Date().toISOString() };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `altaleb-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('تم تنزيل النسخة الاحتياطية بنجاح');
+  };
 
   return (
     <div dir="rtl" style={{ backgroundColor: STORE_CONFIG.colors.lightBg }} className="min-h-screen text-[#1D1D1F] antialiased selection:bg-[#0095D9] selection:text-white overflow-x-hidden">
@@ -1046,15 +1132,12 @@ export default function App() {
         @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap');
         
         :root {
-            --brand-blue: ${STORE_CONFIG.colors.primary};
-            --brand-green: ${STORE_CONFIG.colors.secondary};
-            --apple-dark: ${STORE_CONFIG.colors.darkBg};
-            --apple-bg: ${STORE_CONFIG.colors.lightBg};
+          --brand-blue: ${settings.primaryColor || STORE_CONFIG.colors.primary};
+          --brand-green: ${settings.secondaryColor || STORE_CONFIG.colors.secondary};
+          --apple-dark: ${settings.darkBgColor || STORE_CONFIG.colors.darkBg};
         }
-
         body, button, input, select, textarea {
-            font-family: 'IBM Plex Sans Arabic', -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-            letter-spacing: -0.01em;
+          font-family: '${settings.fontFamily || 'IBM Plex Sans Arabic'}', sans-serif;
         }
 
         .apple-glass-dark {
@@ -1101,7 +1184,7 @@ export default function App() {
       <header className="sticky top-0 z-40 apple-glass-dark border-b border-white/[0.08] text-white">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 lg:px-12 py-3.5 sm:py-4 flex items-center justify-between gap-4">
           <a href="#" className="flex items-center gap-3 py-0.5">
-            <AlTalebLogo size="sm" />
+            <AlTalebLogo customLogoUrl="{settings.customLogoUrl}" size="sm"/>
           </a>
 
           <nav className="hidden md:flex items-center gap-7 text-[14px] font-medium text-neutral-300">
@@ -1553,7 +1636,7 @@ export default function App() {
         <div className="max-w-5xl mx-auto space-y-12">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-10 text-right">
             <div className="space-y-4">
-              <AlTalebLogo size="md" />
+              <AlTalebLogo customLogoUrl="{settings.customLogoUrl}" size="sm"/>
               <p className="text-[13px] sm:text-sm text-neutral-400 leading-relaxed max-w-sm">
                 {settings.storeName} — وجهتك الموثوقة لبيع وشراء وتبديل كافة أجهزة الموبايل الجديدة والمستعملة المكفولة مع خدمة صيانة احترافية.
               </p>
@@ -1684,6 +1767,176 @@ export default function App() {
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {/* DEVELOPER LOGIN MODAL */}
+      {isDevLoginOpen && (
+        <div className="fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setIsDevLoginOpen(false)}>
+          <div className="bg-[#12141A] text-white w-full max-w-xs rounded-3xl p-5 shadow-2xl border border-white/15" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <Cpu className="w-4 h-4 text-[#0095D9]" />
+                <h3 className="text-sm font-bold">بوابة المبرمج</h3>
+              </div>
+              <button onClick={() => setIsDevLoginOpen(false)} className="p-1 rounded-full bg-white/10 text-neutral-300"><X className="w-4 h-4" /></button>
+            </div>
+            <form onSubmit={handleDevLogin} className="space-y-3">
+              <input type="password" value={devPasswordInput} onChange={(e) => setDevPasswordInput(e.target.value)} placeholder="كلمة مرور المبرمج" autoFocus className="w-full rounded-xl bg-white/5 border border-white/15 px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#0095D9]" />
+              {devLoginError && <p className="text-[11px] text-rose-400 font-semibold">{devLoginError}</p>}
+              <button type="submit" className="w-full bg-[#0095D9] hover:bg-[#007bb5] text-white font-bold text-xs py-2.5 rounded-xl transition">دخول المبرمج</button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* DEVELOPER DASHBOARD */}
+      {isDevDashboardOpen && isDevAuthenticated && (
+        <div className="fixed inset-0 z-[80] bg-[#0B0C10] text-white overflow-y-auto">
+          <div className="sticky top-0 z-20 apple-glass-dark px-5 py-3.5 flex items-center justify-between border-b border-white/10">
+            <div className="flex items-center gap-2">
+              <Cpu className="w-4 h-4 text-[#0095D9]" />
+              <span className="text-xs sm:text-sm font-bold">لوحة تحكم المبرمج (White-Label)</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button onClick={handleExportBackup} className="bg-white/10 hover:bg-white/20 text-[#6CBE45] text-[11px] font-bold px-3 py-1.5 rounded-full flex items-center gap-1">
+                <Download className="w-3.5 h-3.5" /><span>نسخة احتياطية JSON</span>
+              </button>
+              <button onClick={() => { setIsDevDashboardOpen(false); setIsDevAuthenticated(false); if (window.location.hash === '#altaleb-dev') window.history.pushState('', document.title, window.location.pathname); }} className="bg-white text-[#1D1D1F] text-[11px] font-bold px-3.5 py-1.5 rounded-full">إغلاق</button>
+            </div>
+          </div>
+
+          <form onSubmit={handleSaveSettings} className="max-w-3xl mx-auto p-4 sm:p-6 space-y-5">
+            {/* 1. الهوية والشعار */}
+            <div className="bg-[#12141C] border border-white/10 rounded-3xl p-5 space-y-4">
+              <h3 className="text-xs font-bold text-[#0095D9] uppercase tracking-wider">1. الهوية والشعار</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-[11px] text-neutral-400 mb-1">اسم المتجر:</label>
+                  <input type="text" value={settings.storeName} onChange={(e) => setSettings({ ...settings, storeName: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white outline-none focus:border-[#0095D9]" />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-neutral-400 mb-1">الخط المستخدم:</label>
+                  <select value={settings.fontFamily || 'IBM Plex Sans Arabic'} onChange={(e) => setSettings({ ...settings, fontFamily: e.target.value })} className="w-full rounded-xl bg-[#1A1D26] border border-white/15 px-3 py-2 text-xs text-white outline-none">
+                    <option value="IBM Plex Sans Arabic">IBM Plex Sans Arabic</option>
+                    <option value="Cairo">Cairo</option>
+                    <option value="Tajawal">Tajawal</option>
+                  </select>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 bg-white/5 p-3 rounded-2xl border border-white/10">
+                <label className="cursor-pointer bg-[#0095D9] hover:bg-[#007bb5] text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 shrink-0">
+                  <Upload className="w-3.5 h-3.5" /><span>رفع شعار المتجر</span>
+                  <input type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" />
+                </label>
+                {settings.customLogoUrl ? (
+                  <div className="flex items-center gap-2">
+                    <img src={settings.customLogoUrl} alt="logo" className="h-9 object-contain bg-white/10 rounded-lg p-1" />
+                    <button type="button" onClick={() => setSettings({ ...settings, customLogoUrl: '' })} className="text-[11px] text-rose-400 underline">حذف الشعار</button>
+                  </div>
+                ) : (
+                  <span className="text-[11px] text-neutral-400">يتم استخدام الشعار الافتراضي حالياً</span>
+                )}
+              </div>
+            </div>
+
+            {/* 2. الألوان */}
+            <div className="bg-[#12141C] border border-white/10 rounded-3xl p-5 space-y-4">
+              <h3 className="text-xs font-bold text-[#6CBE45] uppercase tracking-wider">2. الألوان وأماكن استخدامها</h3>
+              <div className="grid grid-cols-3 gap-3">
+                <div className="bg-white/5 p-3 rounded-2xl border border-white/10 text-center space-y-1.5">
+                  <label className="block text-[10px] text-neutral-300 font-bold">اللون الأساسي (الأزرار/الروابط)</label>
+                  <input type="color" value={settings.primaryColor || '#0095D9'} onChange={(e) => setSettings({ ...settings, primaryColor: e.target.value })} className="w-full h-8 rounded cursor-pointer bg-transparent" />
+                  <span dir="ltr" className="text-[10px] font-mono text-neutral-400">{settings.primaryColor}</span>
+                </div>
+                <div className="bg-white/5 p-3 rounded-2xl border border-white/10 text-center space-y-1.5">
+                  <label className="block text-[10px] text-neutral-300 font-bold">اللون الثانوي (الشارات/التوفر)</label>
+                  <input type="color" value={settings.secondaryColor || '#6CBE45'} onChange={(e) => setSettings({ ...settings, secondaryColor: e.target.value })} className="w-full h-8 rounded cursor-pointer bg-transparent" />
+                  <span dir="ltr" className="text-[10px] font-mono text-neutral-400">{settings.secondaryColor}</span>
+                </div>
+                <div className="bg-white/5 p-3 rounded-2xl border border-white/10 text-center space-y-1.5">
+                  <label className="block text-[10px] text-neutral-300 font-bold">خلفية الهيدر والهيرو</label>
+                  <input type="color" value={settings.darkBgColor || '#050507'} onChange={(e) => setSettings({ ...settings, darkBgColor: e.target.value })} className="w-full h-8 rounded cursor-pointer bg-transparent" />
+                  <span dir="ltr" className="text-[10px] font-mono text-neutral-400">{settings.darkBgColor}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* 3. النصوص والسلوغان */}
+            <div className="bg-[#12141C] border border-white/10 rounded-3xl p-5 space-y-3.5">
+              <h3 className="text-xs font-bold text-[#0095D9] uppercase tracking-wider">3. السلوغان والعنوان وأوقات الدوام</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] text-neutral-400 mb-1">السلوغان (الجزء الأول):</label>
+                  <input type="text" value={settings.heroSloganPrefix} onChange={(e) => setSettings({ ...settings, heroSloganPrefix: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white" />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-neutral-400 mb-1">السلوغان (الكلمة المميزة):</label>
+                  <input type="text" value={settings.heroSloganHighlight} onChange={(e) => setSettings({ ...settings, heroSloganHighlight: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] text-neutral-400 mb-1">السلوغان الفرعي (شريط الإعلان العلوي):</label>
+                <input type="text" value={settings.topAnnouncement} onChange={(e) => setSettings({ ...settings, topAnnouncement: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white" />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] text-neutral-400 mb-1">موقع المعرض:</label>
+                  <input type="text" value={settings.addressLine1} onChange={(e) => setSettings({ ...settings, addressLine1: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white" />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-neutral-400 mb-1">أوقات الدوام:</label>
+                  <input type="text" value={settings.workingHours} onChange={(e) => setSettings({ ...settings, workingHours: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white" />
+                </div>
+              </div>
+            </div>
+
+            {/* 4. أرقام الواتساب والقناة */}
+            <div className="bg-[#12141C] border border-white/10 rounded-3xl p-5 space-y-3.5">
+              <h3 className="text-xs font-bold text-[#6CBE45] uppercase tracking-wider">4. أرقام الواتساب ورابط القناة</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] text-neutral-400 mb-1">الواتساب الرئيسي (بدون +):</label>
+                  <input type="text" dir="ltr" value={settings.whatsappNumber} onChange={(e) => setSettings({ ...settings, whatsappNumber: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs font-mono text-white" />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-neutral-400 mb-1">رقم المبيعات:</label>
+                  <input type="text" dir="ltr" value={settings.salesPhone} onChange={(e) => setSettings({ ...settings, salesPhone: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs font-mono text-white" />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-neutral-400 mb-1">رقم الصيانة:</label>
+                  <input type="text" dir="ltr" value={settings.repairPhone} onChange={(e) => setSettings({ ...settings, repairPhone: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs font-mono text-white" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] text-neutral-400 mb-1">رابط قناة الواتساب:</label>
+                <input type="url" dir="ltr" value={settings.whatsappChannel} onChange={(e) => setSettings({ ...settings, whatsappChannel: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs font-mono text-white" />
+              </div>
+            </div>
+
+            {/* 5. إدارة أقسام الكتالوج */}
+            <div className="bg-[#12141C] border border-white/10 rounded-3xl p-5 space-y-3.5">
+              <h3 className="text-xs font-bold text-[#0095D9] uppercase tracking-wider">5. أقسام الكتالوج</h3>
+              <div className="flex flex-wrap gap-2">
+                {categories.filter((c) => c.id !== 'all').map((cat) => (
+                  <span key={cat.id} className="inline-flex items-center gap-1.5 bg-white/10 border border-white/15 px-3 py-1 rounded-full text-xs font-semibold">
+                    <span>{cat.name}</span>
+                    <button type="button" onClick={() => handleDeleteCategory(cat.id)} className="text-rose-400 hover:text-rose-300"><X className="w-3 h-3" /></button>
+                  </span>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <input type="text" value={newCatName} onChange={(e) => setNewCatName(e.target.value)} placeholder="اسم القسم الجديد (مثال: iPad أو Oppo)..." className="flex-1 rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white outline-none focus:border-[#0095D9]" />
+                <button type="button" onClick={handleAddCategory} className="bg-[#6CBE45] hover:bg-[#5da83a] text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1 shrink-0">
+                  <Plus className="w-3.5 h-3.5" /><span>إضافة قسم</span>
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" className="w-full bg-[#0095D9] hover:bg-[#007bb5] text-white font-extrabold text-sm py-3.5 rounded-2xl transition shadow-lg">
+              حفظ كافة التعديلات على الموقع
+            </button>
+          </form>
         </div>
       )}
 
