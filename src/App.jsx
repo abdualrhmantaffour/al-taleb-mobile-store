@@ -1104,7 +1104,7 @@ export default function App() {
             <AlTalebLogo size="sm" />
           </a>
 
-          <nav className="hidden md:flex items-center gap-7 text-xs font-medium text-neutral-300">
+          <nav className="hidden md:flex items-center gap-7 text-[14px] font-medium text-neutral-300">
             <button
               type="button"
               onClick={() => { setSheetZoom(1); setShowPriceSheet(true); }}
@@ -1584,7 +1584,15 @@ export default function App() {
               <span>دائماً وأبداً شعارنا: ثقتكم تهمنا</span>
             </div>
             <span className="text-neutral-400 font-neutral text-[14px]" dir="ltr">
-              Designed by <span className="text-neutral-200 font-semibold">Abdualrhman Taffour</span>
+              Designed by{' '}
+              <a
+                href="https://instagram.com/3bdta4"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-neutral-200 font-semibold hover:text-[#0095D9] decoration-neutral-700 hover:decoration-[#0095D9] transition"
+              >
+                Abdualrhman Taffour
+              </a>
             </span>
           </div>
         </div>
