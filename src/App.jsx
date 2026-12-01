@@ -501,6 +501,10 @@ export default function App() {
 
   const [showPriceSheet, setShowPriceSheet] = useState(false);
   const [sheetZoom, setSheetZoom] = useState(1);
+  const [sheetPos, setSheetPos] = useState({ x: 0, y: 0 });
+  const [isDraggingSheet, setIsDraggingSheet] = useState(false);
+  const dragStartRef = useRef({ x: 0, y: 0 });
+  const dragMovedRef = useRef(false);
   const pinchStartDistRef = useRef(null);
   const pinchInitialZoomRef = useRef(1);
   const posterRef = useRef(null);
@@ -2176,65 +2180,156 @@ useEffect(() => {
       {showPriceSheet && (
         <div
           className="fixed inset-0 z-[70] bg-black/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-4"
-          onClick={() => setShowPriceSheet(false)}
-          style={{ touchAction: 'none' }}
+          onClick={() => {
+            setShowPriceSheet(false);
+            setSheetPos({ x: 0, y: 0 });
+            setSheetZoom(1);
+          }}
         >
           <div
-            className="bg-[#16171B] border border-white/15 rounded-[28px] w-full max-w-[680px] overflow-hidden shadow-[0_25px_90px_rgba(0,0,0,0.85)] flex flex-col max-h-[94vh]"
+            className="bg-[#16171B] border border-white/15 rounded-[28px] w-full max-w-[700px] overflow-hidden shadow-[0_25px_90px_rgba(0,0,0,0.85)] flex flex-col max-h-[94vh]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/10 bg-[#18191E]">
+            {/* Header */}
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/10 bg-[#18191E] shrink-0">
               <div className="text-right">
                 <p className="text-[11px] text-neutral-400 font-medium">أسعار اليوم:</p>
                 <h3 className="text-lg sm:text-xl font-extrabold text-white tracking-tight">نشرة الأسعار</h3>
               </div>
-              <button type="button" onClick={() => setShowPriceSheet(false)} className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-neutral-200 flex items-center justify-center transition" aria-label="إغلاق"><X className="w-4 h-4" /></button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPriceSheet(false);
+                  setSheetPos({ x: 0, y: 0 });
+                  setSheetZoom(1);
+                }}
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-neutral-200 flex items-center justify-center transition"
+                aria-label="إغلاق"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            
-            <div 
-              className="relative flex-1 overflow-auto bg-[#0B0C0E] p-3 sm:p-5 select-none"
-              style={{ touchAction: 'pan-x pan-y' }}
+
+            {/* Canvas Viewport (سحب بالماوس للكمبيوتر + لمس وتزويم للجوال والآيباد) */}
+            <div
+              className={`relative flex-1 min-h-[55vh] overflow-hidden bg-[#0B0C0E] select-none flex items-start justify-center p-3 sm:p-5 ${
+                isDraggingSheet ? 'cursor-grabbing' : 'cursor-grab'
+              }`}
+              style={{ touchAction: 'none' }}
+              // --- تحكم الماوس للكمبيوتر ---
+              onMouseDown={(e) => {
+                setIsDraggingSheet(true);
+                dragMovedRef.current = false;
+                dragStartRef.current = { x: e.clientX - sheetPos.x, y: e.clientY - sheetPos.y };
+              }}
+              onMouseMove={(e) => {
+                if (!isDraggingSheet) return;
+                const nx = e.clientX - dragStartRef.current.x;
+                const ny = e.clientY - dragStartRef.current.y;
+                if (Math.abs(nx - sheetPos.x) > 4 || Math.abs(ny - sheetPos.y) > 4) {
+                  dragMovedRef.current = true;
+                }
+                setSheetPos({ x: nx, y: ny });
+              }}
+              onMouseUp={() => setIsDraggingSheet(false)}
+              onMouseLeave={() => setIsDraggingSheet(false)}
+              // --- تحكم اللمس للجوال والآيباد ---
               onTouchStart={(e) => {
                 if (e.touches.length === 2) {
-                  const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                  const dist = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                  );
                   pinchStartDistRef.current = dist;
                   pinchInitialZoomRef.current = sheetZoom;
+                  setIsDraggingSheet(false);
+                } else if (e.touches.length === 1) {
+                  setIsDraggingSheet(true);
+                  dragMovedRef.current = false;
+                  dragStartRef.current = {
+                    x: e.touches[0].clientX - sheetPos.x,
+                    y: e.touches[0].clientY - sheetPos.y,
+                  };
                 }
               }}
               onTouchMove={(e) => {
                 if (e.touches.length === 2 && pinchStartDistRef.current) {
-                  const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                  const dist = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                  );
                   const scale = dist / pinchStartDistRef.current;
-                  const newZoom = Math.min(Math.max(pinchInitialZoomRef.current * scale, 0.5), 2.5);
-                  
-                  if (posterRef.current) {
-                    posterRef.current.style.transform = `scale(${newZoom})`;
+                  const newZoom = Math.min(Math.max(pinchInitialZoomRef.current * scale, 0.55), 2.5);
+                  setSheetZoom(newZoom);
+                } else if (e.touches.length === 1 && isDraggingSheet) {
+                  const nx = e.touches[0].clientX - dragStartRef.current.x;
+                  const ny = e.touches[0].clientY - dragStartRef.current.y;
+                  if (Math.abs(nx - sheetPos.x) > 4 || Math.abs(ny - sheetPos.y) > 4) {
+                    dragMovedRef.current = true;
                   }
+                  setSheetPos({ x: nx, y: ny });
                 }
               }}
               onTouchEnd={(e) => {
-                if (e.touches.length < 2 && pinchStartDistRef.current) {
-                  pinchStartDistRef.current = null;
-                  if (posterRef.current) {
-                    const finalZoom = parseFloat(posterRef.current.style.transform.replace(/[^\d.-]/g, ''));
-                    if (!isNaN(finalZoom)) setSheetZoom(finalZoom);
-                  }
-                }
+                if (e.touches.length < 2) pinchStartDistRef.current = null;
+                if (e.touches.length === 0) setIsDraggingSheet(false);
               }}
             >
-              <div 
+              {/* أزرار التكبير والتصغير للكمبيوتر فقط (ثابتة بالزاوية) */}
+              <div
+                onMouseDown={(e) => e.stopPropagation()}
+                className="hidden md:flex absolute bottom-3 left-3 z-20 items-center gap-1.5 bg-[#18191E]/95 backdrop-blur-md p-1.5 rounded-full border border-white/20 shadow-xl"
+              >
+                <button
+                  type="button"
+                  onClick={() => setSheetZoom((z) => Math.min(2.2, +(z + 0.2).toFixed(2)))}
+                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold transition cursor-pointer"
+                  title="تكبير"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSheetZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(2)))}
+                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold transition cursor-pointer"
+                  title="تصغير"
+                >
+                  <span className="text-base leading-none font-bold">−</span>
+                </button>
+                {(sheetZoom !== 1 || sheetPos.x !== 0 || sheetPos.y !== 0) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSheetZoom(1);
+                      setSheetPos({ x: 0, y: 0 });
+                    }}
+                    className="px-2.5 h-8 rounded-full bg-[#0095D9]/20 hover:bg-[#0095D9]/30 text-[#38BDF8] text-[10px] font-bold transition cursor-pointer"
+                    title="إعادة التوسيط والحجم الطبيعي"
+                  >
+                    100%
+                  </button>
+                )}
+              </div>
+
+              {/* النشرة القابلة للتحريك والتكبير */}
+              <div
                 ref={posterRef}
-                style={{ transform: `scale(${sheetZoom})`, transformOrigin: 'top center' }} 
-                className="bg-gradient-to-b from-[#111318] via-[#0B0C10] to-[#08090C] border border-white/10 rounded-2xl p-4 sm:p-6 text-white shadow-2xl min-w-[540px] sm:min-w-0"
+                style={{
+                  transform: `translate3d(${sheetPos.x}px, ${sheetPos.y}px, 0) scale(${sheetZoom})`,
+                  transformOrigin: 'top center',
+                }}
+                className="w-[600px] shrink-0 bg-gradient-to-b from-[#111318] via-[#0B0C10] to-[#08090C] border border-white/10 rounded-2xl p-4 sm:p-6 text-white shadow-2xl will-change-transform"
               >
                 <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-4">
                   <div className="text-right">
                     <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight">نشرة الأسعار</h2>
                     <p className="text-xs sm:text-sm text-neutral-400 mt-1 font-medium">{todayArabicDate}</p>
                   </div>
-                  <div dir="ltr" className="flex flex-col items-center"><AlTalebLogo size="sm" /></div>
+                  <div dir="ltr" className="flex flex-col items-center">
+                    <AlTalebLogo size="sm" />
+                  </div>
                 </div>
-                
+
                 <div className="grid grid-cols-3 gap-3 sm:gap-4 text-[10px] sm:text-[11px]" dir="ltr">
                   {[priceSheetData.col3, priceSheetData.col2, priceSheetData.col1].map((colRows, colIndex) => (
                     <div key={colIndex} className={`space-y-1.5 ${colIndex < 2 ? 'border-r border-white/10 pr-2.5' : ''}`}>
@@ -2242,22 +2337,37 @@ useEffect(() => {
                         if (row.type === 'header') {
                           return (
                             <div key={row.id} className="pt-1.5 first:pt-0">
-                              <div className="inline-block px-3 py-0.5 rounded-full border border-white/30 bg-white/[0.07] text-[9px] font-extrabold text-white tracking-wider uppercase">{row.label}</div>
+                              <div className="inline-block px-3 py-0.5 rounded-full border border-white/30 bg-white/[0.07] text-[9px] font-extrabold text-white tracking-wider uppercase">
+                                {row.label}
+                              </div>
                             </div>
                           );
                         }
                         const item = row.product;
                         const meta = parseDeviceMeta(item);
                         return (
-                          <div key={row.id} onClick={() => { setShowPriceSheet(false); setActiveProduct(item); }} className="flex items-center justify-between gap-1 py-1 border-b border-white/[0.06] hover:bg-white/[0.04] px-1 rounded cursor-pointer transition">
+                          <div
+                            key={row.id}
+                            onClick={() => {
+                              if (dragMovedRef.current) return;
+                              setShowPriceSheet(false);
+                              setActiveProduct(item);
+                            }}
+                            className="flex items-center justify-between gap-1 py-1 border-b border-white/[0.06] hover:bg-white/[0.04] px-1 rounded cursor-pointer transition"
+                          >
                             <span className="font-bold text-white truncate max-w-[72px] sm:max-w-[85px]">{meta.shortName}</span>
                             <span className="flex items-center gap-1 text-[9px] text-neutral-400 shrink-0">
                               <span>{meta.storage}</span>
                               {meta.battery && (
-                                <span className="px-1 py-0.2 rounded bg-[#6CBE45]/20 text-[#6CBE45] font-bold text-[8px]">{meta.battery}</span>
+                                <span className="px-1 py-0.2 rounded bg-[#6CBE45]/20 text-[#6CBE45] font-bold text-[8px]">
+                                  {meta.battery}
+                                </span>
                               )}
                             </span>
-                            <span className="font-extrabold text-white shrink-0">{settings.currencySymbol}{item.price}</span>
+                            <span className="font-extrabold text-white shrink-0">
+                              {settings.currencySymbol}
+                              {item.price}
+                            </span>
                           </div>
                         );
                       })}
@@ -2266,35 +2376,82 @@ useEffect(() => {
                 </div>
 
                 <div className="mt-6 pt-4 border-t border-white/10 text-center space-y-3">
-                  <div><span className="inline-block px-5 py-1 rounded-full border border-white/25 bg-white/[0.04] text-xs font-bold text-white shadow-sm">واتس حصراً</span></div>
+                  <div>
+                    <span className="inline-block px-5 py-1 rounded-full border border-white/25 bg-white/[0.04] text-xs font-bold text-white shadow-sm">
+                      واتس حصراً
+                    </span>
+                  </div>
                   <div className="grid grid-cols-2 max-w-md mx-auto pt-1 divide-x divide-x-reverse divide-white/15">
-                    <div className="px-3"><p className="text-[11px] text-neutral-400 mb-0.5">قسم المبيعات</p><p dir="ltr" className="text-sm sm:text-lg font-black text-white font-mono tracking-wider">{settings.salesPhone || '0935 240 669'}</p></div>
-                    <div className="px-3"><p className="text-[11px] text-neutral-400 mb-0.5">قسم الصيانة</p><p dir="ltr" className="text-sm sm:text-lg font-black text-white font-mono tracking-wider">{settings.repairPhone || '0986 895 611'}</p></div>
+                    <div className="px-3">
+                      <p className="text-[11px] text-neutral-400 mb-0.5">قسم المبيعات</p>
+                      <p dir="ltr" className="text-sm sm:text-lg font-black text-white font-mono tracking-wider">
+                        {settings.salesPhone || '0935 240 669'}
+                      </p>
+                    </div>
+                    <div className="px-3">
+                      <p className="text-[11px] text-neutral-400 mb-0.5">قسم الصيانة</p>
+                      <p dir="ltr" className="text-sm sm:text-lg font-black text-white font-mono tracking-wider">
+                        {settings.repairPhone || '0986 895 611'}
+                      </p>
+                    </div>
                   </div>
                   <div className="space-y-1 pt-1 text-[11px] text-neutral-300">
-                    <p className="font-semibold">{STORE_CONFIG.brandNameAr} • {STORE_CONFIG.slogan}</p>
-                    <p className="text-neutral-400 text-[10px]"><strong className="text-white">العنوان:</strong> {settings.addressLine1}</p>
-                    <p className="text-neutral-500 text-[10px] pt-0.5">الأسعار قابلة للتغيير • ما في حجز، يلي بيسبق بياكل فستق</p>
+                    <p className="font-semibold">
+                      {STORE_CONFIG.brandNameAr} • {STORE_CONFIG.slogan}
+                    </p>
+                    <p className="text-neutral-400 text-[10px]">
+                      <strong className="text-white">العنوان:</strong> {settings.addressLine1}
+                    </p>
+                    <p className="text-neutral-500 text-[10px] pt-0.5">
+                      الأسعار قابلة للتغيير • ما في حجز، يلي بيسبق بياكل فستق
+                    </p>
                   </div>
                 </div>
               </div>
-
-              <div className="sticky bottom-2 left-2 flex items-center gap-2 mt-3 w-fit bg-black/70 backdrop-blur-md p-1 rounded-full border border-white/15">
-                <button type="button" onClick={() => setSheetZoom((z) => Math.min(1.6, +(z + 0.15).toFixed(2)))} className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold transition" title="تكبير"><Plus className="w-4 h-4" /></button>
-                <button type="button" onClick={() => setSheetZoom((z) => Math.max(0.75, +(z - 0.15).toFixed(2)))} className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold transition" title="تصغير"><span className="text-base leading-none font-bold">−</span></button>
-              </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5 p-3.5 bg-[#18191E] border-t border-white/10">
-              <button type="button" disabled={isGeneratingImage} onClick={handleDownloadPriceSheetImage} className="py-3 px-3 rounded-full bg-white hover:bg-neutral-200 text-[#1D1D1F] font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition shadow-md cursor-pointer disabled:opacity-60">
+            {/* Footer Actions */}
+            <div className="grid grid-cols-3 gap-2.5 p-3.5 bg-[#18191E] border-t border-white/10 shrink-0">
+              <button
+                type="button"
+                disabled={isGeneratingImage}
+                onClick={handleDownloadPriceSheetImage}
+                className="py-3 px-3 rounded-full bg-white hover:bg-neutral-200 text-[#1D1D1F] font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition shadow-md cursor-pointer disabled:opacity-60"
+              >
                 <Download className="w-4 h-4 shrink-0" />
                 <span>{isGeneratingImage ? 'جارٍ الحفظ...' : 'حفظ الصورة'}</span>
               </button>
-              <button type="button" onClick={async () => { const shareData = { title: `نشرة أسعار ${settings.storeName}`, text: `نشرة أسعار الأجهزة المحدثة من ${settings.storeName} (${todayArabicDate})`, url: window.location.href, }; if (navigator.share) { try { await navigator.share(shareData); } catch (e) {} } else if (navigator.clipboard) { navigator.clipboard.writeText(window.location.href); showToast('تم نسخ رابط نشرة الأسعار للمشاركة'); } }} className="py-3 px-3 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition cursor-pointer">
+              <button
+                type="button"
+                onClick={async () => {
+                  const shareData = {
+                    title: `نشرة أسعار ${settings.storeName}`,
+                    text: `نشرة أسعار الأجهزة المحدثة من ${settings.storeName} (${todayArabicDate})`,
+                    url: window.location.href,
+                  };
+                  if (navigator.share) {
+                    try {
+                      await navigator.share(shareData);
+                    } catch (e) {}
+                  } else if (navigator.clipboard) {
+                    navigator.clipboard.writeText(window.location.href);
+                    showToast('تم نسخ رابط نشرة الأسعار للمشاركة');
+                  }
+                }}
+                className="py-3 px-3 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition cursor-pointer"
+              >
                 <Share2 className="w-4 h-4 shrink-0" />
                 <span>مشاركة</span>
               </button>
-              <button type="button" onClick={() => openWhatsAppGeneral(`السلام عليكم ${settings.storeName} 👋، أود الاستفسار عن نشرة أسعار اليوم (${todayArabicDate}).`)} className="py-3 px-3 rounded-full bg-[#25D366] hover:bg-[#20bd5a] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition shadow-md cursor-pointer">
+              <button
+                type="button"
+                onClick={() =>
+                  openWhatsAppGeneral(
+                    `السلام عليكم ${settings.storeName} 👋، أود الاستفسار عن نشرة أسعار اليوم (${todayArabicDate}).`
+                  )
+                }
+                className="py-3 px-3 rounded-full bg-[#25D366] hover:bg-[#20bd5a] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition shadow-md cursor-pointer"
+              >
                 <MessageCircle className="w-4 h-4 shrink-0" />
                 <span>اسأل على واتساب</span>
               </button>
