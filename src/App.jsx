@@ -1188,7 +1188,7 @@ useEffect(() => {
       <header className="sticky top-0 z-40 apple-glass-dark border-b border-white/[0.08] text-white">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 lg:px-12 py-3.5 sm:py-4 flex items-center justify-between gap-4">
           <a href="#" className="flex items-center gap-3 py-0.5">
-            <AlTalebLogo customLogoUrl="{settings.customLogoUrl}" size="sm"/>
+            <AlTalebLogo customLogoUrl={settings.customLogoUrl} size="sm"/>
           </a>
 
           <nav className="hidden md:flex items-center gap-7 text-[14px] font-medium text-neutral-300">
@@ -1640,7 +1640,7 @@ useEffect(() => {
         <div className="max-w-5xl mx-auto space-y-12">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-10 text-right">
             <div className="space-y-4">
-              <AlTalebLogo customLogoUrl="{settings.customLogoUrl}" size="sm"/>
+              <AlTalebLogo customLogoUrl={settings.customLogoUrl} size="sm"/>
               <p className="text-[13px] sm:text-sm text-neutral-400 leading-relaxed max-w-sm">
                 {settings.storeName} — وجهتك الموثوقة لبيع وشراء وتبديل كافة أجهزة الموبايل الجديدة والمستعملة المكفولة مع خدمة صيانة احترافية.
               </p>
