@@ -1,16 +1,18 @@
-# React + Vite
+# Al-Taleb Mobile Store | شركة الطالب للإتصالات
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+تطبيق ويب متكامل وتفاعلي لعرض وبيع وصيانة الهواتف الذكية مع نشرة أسعار رقمية ولوحة تحكم مخصصة.
 
-Currently, two official plugins are available:
+## المميزات الرئيسية
+* **واجهة عصرية:** تصميم داكن مستوحى من Apple (Dark Glassmorphism) ومتجاوب مع جميع الشاشات.
+* **نشرة الأسعار التفاعلية:** تكبير وتصغير (Pinch / Zoom) وسحب حر (Pan) مع تصدير مباشر كصورة عالية الدقة.
+* **كرت الخدش الرقمي:** كشف تفاعلي لسعر العرض اليومي باستخدام HTML5 Canvas.
+* **تزامن سحابي فوري:** ربط مباشر مع Firebase Firestore لتحديث الأجهزة والأسعار لحظياً.
+* **إدارة كاملة للمتجر:** لوحة تحكم بالمنتجات والصيانة.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## التقنيات (Tech Stack)
+* **Frontend:** React, Tailwind CSS, Lucide Icons
+* **Backend:** Firebase (Firestore & Auth)
+* **Hosting:** Vercel
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## التطوير (Author)
+تم التطوير بواسطة **[Abdualrhman Taffour](https://github.com/abdualrhmantaffour)**.
